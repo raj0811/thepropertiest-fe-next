@@ -1,0 +1,35 @@
+{
+  "name": "propertist-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "^0.7.33",
+    "@astryxdesign/theme-chocolate": "^0.7.33",
+    "@astryxdesign/theme-neutral": "^0.7.33",
+    "@lucasmarkes/hairline": "^0.5.1",
+    "@stylexjs/stylex": "^0.19.2",
+    "axios": "^1.18.1",
+    "lucide-react": "^1.25.0",
+    "motion": "^15.0.3",
+    "next": "^16.0.0",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "react-toastify": "^11.1.0"
+  },
+  "devDependencies": {
+    "@astryxdesign/cli": "^0.7.33",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "autoprefixer": "^10.5.4",
+    "postcss": "^8.5.19",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.6.0"
+  }
+}

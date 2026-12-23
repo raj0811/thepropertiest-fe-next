@@ -1,0 +1,22 @@
+/* Old global styles sit below Astryx's layers, so the theme wins where both style an element. */
+@layer reset, tw-base, astryx-base, astryx-theme;
+@layer tw-base { @tailwind base; }
+@tailwind components;
+@tailwind utilities;
+
+@layer tw-base {
+  html { scroll-behavior: smooth; }
+  body { @apply bg-plaster font-sans text-ink antialiased; }
+  h1, h2, h3 { @apply font-display font-normal; text-wrap: balance; }
+  :focus-visible { outline: 2px solid #B08D4F; outline-offset: 3px; }
+}
+
+@layer components {
+  .wrap { @apply mx-auto max-w-7xl px-5 sm:px-8; }
+  .field { @apply w-full border-0 border-b border-ink/25 bg-transparent px-0 py-2.5 text-base outline-none placeholder:text-ink/45 focus:border-brass focus:ring-0; }
+  .btn { @apply inline-flex items-center justify-center rounded-full bg-kota px-7 py-3 font-medium text-plaster transition-colors hover:bg-ink disabled:opacity-50; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
