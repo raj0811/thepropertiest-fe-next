@@ -1,0 +1,235 @@
+"use client";
+
+import { useState } from "react";
+import { benefitLabel, statusLabel, typeLabel, type Property } from "@/lib/properties";
+
+const ageLabel = { NEW: "New", UNDER_CONSTRUCTION: "Under construction", EXISTING: "Existing" };
+const options = (labels: Record<string, string>) =>
+  Object.entries(labels).map(([value, label]) => (
+    <option key={value} value={value}>
+      {label}
+    </option>
+  ));
+
+const readFile = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(new Error(`${file.name} couldn’t be read.`));
+    reader.readAsDataURL(file);
+  });
+
+async function send(url: string, method: string, body: unknown) {
+  const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (res.status === 401) window.location.assign("/agent/login");
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.error ?? "That didn’t save.");
+  return json;
+}
+
+export default function EditForm({ property: p }: { property: Property }) {
+  const [images, setImages] = useState(p.images ?? []);
+  const [age, setAge] = useState(p.propertyAgeType ?? "NEW");
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  async function upload(e: React.ChangeEvent<HTMLInputElement>) {
+    const input = e.target;
+    const files = Array.from(input.files ?? []);
+    setError("");
+    setSaved(false);
+    setBusy("Uploading…");
+    try {
+      let count = images.length;
+      for (const file of files) {
+        if (count >= 20) throw new Error("A listing can have at most 20 photos.");
+        if (file.size > 4 * 1024 * 1024) throw new Error(`${file.name} is larger than 4 MB.`);
+        const json = await send("/agent/images", "POST", { base64: await readFile(file) });
+        setImages((list) => [...list, json.data.url]);
+        count++;
+      }
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    input.value = "";
+    setBusy("");
+  }
+
+  async function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const text = (key: string) => String(form.get(key) ?? "").trim();
+    const station = text("station");
+    const distance = text("distance");
+
+    setError("");
+    setSaved(false);
+    setBusy("Saving…");
+    try {
+      await send(`/agent/listings/${p._id}`, "PATCH", {
+        name: text("name"),
+        status: text("status"),
+        listingType: text("listingType"),
+        estimatedPrice: Number(text("estimatedPrice")),
+        negotiable: form.has("negotiable"),
+        configuration: text("configuration"),
+        carpetArea: Number(text("carpetArea")),
+        carpetAreaUnit: text("carpetAreaUnit"),
+        propertyAgeType: age,
+        propertyAgeInYears: age === "EXISTING" ? Number(text("propertyAgeInYears")) : undefined,
+        address: { address: text("address"), city: text("city"), state: text("state"), pincode: text("pincode") },
+        nearestStation:
+          station || distance
+            ? { name: station, distanceInKm: distance ? Number(distance) : undefined }
+            : p.nearestStation
+              ? null
+              : undefined,
+        benefits: form.getAll("benefits"),
+        description: text("description"),
+        images,
+      });
+      setSaved(true);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    setBusy("");
+  }
+
+  return (
+    <form className="wide" onSubmit={save} onChange={() => setSaved(false)}>
+      <label>
+        Name
+        <input name="name" defaultValue={p.name} required minLength={3} maxLength={150} />
+      </label>
+      <div className="row">
+        <label>
+          Status
+          <select name="status" defaultValue={p.status ?? "AVAILABLE"}>
+            {options(statusLabel)}
+          </select>
+        </label>
+        <label>
+          Listing type
+          <select name="listingType" defaultValue={p.listingType}>
+            {options(typeLabel)}
+          </select>
+        </label>
+      </div>
+      <div className="row">
+        <label>
+          Price (₹)
+          <input name="estimatedPrice" type="number" min={0} step="any" defaultValue={p.estimatedPrice} required />
+        </label>
+        <label>
+          Configuration
+          <input
+            name="configuration"
+            defaultValue={p.configuration}
+            required
+            pattern="\s*(1[Rr][Kk]|[1-9][0-9]*[Bb][Hh][Kk]|[Dd][Uu][Pp][Ll][Ee][Xx])\s*"
+            title="For example 1RK, 2BHK or DUPLEX"
+          />
+        </label>
+      </div>
+      <label className="check">
+        <input name="negotiable" type="checkbox" defaultChecked={p.negotiable} />
+        Price is negotiable
+      </label>
+      <div className="row">
+        <label>
+          Carpet area
+          <input name="carpetArea" type="number" min={1} step="any" defaultValue={p.carpetArea} required />
+        </label>
+        <label>
+          Unit
+          <select name="carpetAreaUnit" defaultValue={p.carpetAreaUnit ?? "SQ_FT"}>
+            <option value="SQ_FT">sq ft</option>
+            <option value="SQ_METER">sq m</option>
+          </select>
+        </label>
+      </div>
+      <div className="row">
+        <label>
+          Property age
+          <select value={age} onChange={(e) => setAge(e.target.value as keyof typeof ageLabel)}>
+            {options(ageLabel)}
+          </select>
+        </label>
+        {age === "EXISTING" && (
+          <label>
+            Age in years
+            <input name="propertyAgeInYears" type="number" min={0} max={200} defaultValue={p.propertyAgeInYears} required />
+          </label>
+        )}
+      </div>
+      <label>
+        Address
+        <input name="address" defaultValue={p.address.address} required maxLength={500} />
+      </label>
+      <div className="row">
+        <label>
+          City
+          <input name="city" defaultValue={p.address.city} required />
+        </label>
+        <label>
+          State
+          <input name="state" defaultValue={p.address.state} required />
+        </label>
+        <label>
+          Pincode
+          <input name="pincode" defaultValue={p.address.pincode} required pattern="[1-9][0-9]{5}" inputMode="numeric" />
+        </label>
+      </div>
+      <div className="row">
+        <label>
+          Nearest station
+          <input name="station" defaultValue={p.nearestStation?.name} />
+        </label>
+        <label>
+          Distance (km)
+          <input name="distance" type="number" min={0} step="any" defaultValue={p.nearestStation?.distanceInKm} />
+        </label>
+      </div>
+      <fieldset>
+        <legend>Amenities</legend>
+        {Object.entries(benefitLabel).map(([value, label]) => (
+          <label className="check" key={value}>
+            <input name="benefits" type="checkbox" value={value} defaultChecked={p.benefits?.includes(value)} />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+      <label>
+        Description
+        <textarea name="description" rows={6} defaultValue={p.description} required minLength={10} maxLength={3000} />
+      </label>
+      <fieldset>
+        <legend>Photos</legend>
+        {images.map((url, i) => (
+          <div className="photo" key={url}>
+            <img src={url} alt={`Photo ${i + 1}`} />
+            <button
+              type="button"
+              className="plain"
+              onClick={() => {
+                setImages(images.filter((u) => u !== url));
+                setSaved(false);
+              }}
+            >
+              Remove
+            </button>
+          </div>
+        ))}
+        <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={upload} disabled={!!busy} />
+      </fieldset>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {saved && <p role="status">Changes saved.</p>}
+      <button disabled={!!busy}>{busy || "Save changes"}</button>
+    </form>
+  );
+}

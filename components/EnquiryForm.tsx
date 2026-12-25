@@ -1,5 +1,6 @@
 "use client";
 
+import { API } from "@/lib/api";
 import { useState } from "react";
 
 const moving = [
@@ -20,7 +21,7 @@ export default function EnquiryForm({ propertyId }: { propertyId?: string }) {
     setState("sending");
     setError("");
     try {
-      const res = await fetch("/api/enquiries/create", {
+      const res = await fetch(`${API}/enquiries/create`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

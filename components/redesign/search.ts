@@ -1,3 +1,4 @@
+import { API } from "@/lib/api";
 import type { Property } from "@/lib/properties";
 
 export type Query = { tab: string; location: string; configuration: string; budget: string };
@@ -33,7 +34,7 @@ export async function searchProperties(q: Query, page: number, signal: AbortSign
   if (min !== undefined) params.set("minPrice", String(min));
   if (max !== undefined) params.set("maxPrice", String(max));
 
-  const res = await fetch(`/api/properties/all-properties?${params}`, { signal });
+  const res = await fetch(`${API}/properties/all-properties?${params}`, { signal });
   if (!res.ok) throw new Error(`Listing service returned ${res.status}`);
   const json = await res.json();
   return {

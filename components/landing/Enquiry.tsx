@@ -1,5 +1,6 @@
 "use client";
 
+import { API } from "@/lib/api";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -45,7 +46,7 @@ export default function Enquiry() {
     setFailed(false);
     const data = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== "" && v !== "unsure"));
     try {
-      const res = await fetch("/api/enquiries/create", {
+      const res = await fetch(`${API}/enquiries/create`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...data, budget: values.budget ? Number(values.budget) : undefined, enquiryType: "GENERAL" }),

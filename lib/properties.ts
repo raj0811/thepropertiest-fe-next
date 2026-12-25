@@ -1,4 +1,7 @@
+import { API } from "@/lib/api";
 export type ListingType = "SELL" | "RENT" | "LEASE" | "NOT_SURE";
+
+export type PropertyStatus = "AVAILABLE" | "RENTED" | "SOLD" | "INACTIVE";
 
 export interface Property {
   _id: string;
@@ -18,6 +21,7 @@ export interface Property {
   propertyAgeType?: "NEW" | "UNDER_CONSTRUCTION" | "EXISTING";
   propertyAgeInYears?: number;
   googleMapLocation?: string;
+  status?: PropertyStatus;
   agentId?: { name?: string; email?: string; phone?: string } | string;
 }
 
@@ -35,6 +39,13 @@ export const typeLabel: Record<ListingType, string> = {
   RENT: "For rent",
   LEASE: "For lease",
   NOT_SURE: "Open to offers",
+};
+
+export const statusLabel: Record<PropertyStatus, string> = {
+  AVAILABLE: "Available",
+  RENTED: "Rented",
+  SOLD: "Sold",
+  INACTIVE: "Inactive",
 };
 
 export const benefitLabel: Record<string, string> = {
@@ -93,7 +104,7 @@ export function filterSamples(f: Filters) {
 export async function fetchProperties(f: Filters, page: number, signal?: AbortSignal) {
   const params = new URLSearchParams({ page: String(page), limit: "9" });
   Object.entries(f).forEach(([k, v]) => v.trim() && params.set(k, v.trim()));
-  const res = await fetch(`/api/properties/all-properties?${params}`, { signal });
+  const res = await fetch(`${API}/properties/all-properties?${params}`, { signal });
   if (!res.ok) throw new Error(`Listing service returned ${res.status}`);
   const json = await res.json();
   return { items: json.data as Property[], hasMore: Boolean(json.pagination?.hasNextPage), total: json.pagination?.totalProperties as number };

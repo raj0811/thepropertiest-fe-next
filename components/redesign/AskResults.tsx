@@ -1,5 +1,6 @@
 "use client";
 
+import { API } from "@/lib/api";
 import { useEffect, useRef, useState } from "react";
 import { formatArea, formatPrice, typeLabel, type Property } from "@/lib/properties";
 
@@ -29,7 +30,7 @@ export default function AskResults({ text }: { text: string }) {
     // Waiting a tick keeps a repeated effect run from paying for the search twice.
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch("/api/search/ask", {
+        const res = await fetch(`${API}/search/ask`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ query: text }),
