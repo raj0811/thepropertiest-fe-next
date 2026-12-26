@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { formatArea, formatPrice, typeLabel, type Property } from "@/lib/properties";
+import { formatArea, formatPrice, typeLabel, type Property, photosOf, photoAlt } from "@/lib/properties";
 import { searchProperties, type Query } from "./search";
 
 // Used when a listing has no photo of its own.
 const fallback = "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=900&q=80";
 
-export default function SearchResults({ query }: { query: Query }) {
+// With a title it is a fixed section of the page; without one it is the answer to a search.
+export default function SearchResults({ query, title }: { query: Query; title?: string }) {
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<Property[]>([]);
   const [hasMore, setHasMore] = useState(false);
@@ -18,8 +19,8 @@ export default function SearchResults({ query }: { query: Query }) {
   const agents = query.tab === "Find Agent";
 
   useEffect(() => {
-    top.current?.scrollIntoView();
-  }, []);
+    if (!title) top.current?.scrollIntoView();
+  }, [title]);
 
   useEffect(() => {
     if (agents) return;
@@ -45,15 +46,17 @@ export default function SearchResults({ query }: { query: Query }) {
   else if (status === "error") heading = "We couldn’t load properties";
   else if (status === "ready") heading = total ? `${total} ${total === 1 ? "property" : "properties"} found` : "No properties match";
 
+  if (title && status === "ready") heading = total ? title : "No properties listed yet";
+
   return (
     <section ref={top} className="pad" style={{ scrollMarginTop: 80, paddingTop: 40, paddingBottom: 40 }}>
       <div className="pr-wrap">
         <div className="head" style={{ marginBottom: 32 }}>
           <div>
-            <span className="eyebrow">Search results</span>
+            <span className="eyebrow">{title ? "Browse" : "Search results"}</span>
             <h2 aria-live="polite">{heading}</h2>
           </div>
-          {!agents && status === "ready" && !total && <p>Try a wider budget, another locality or any BHK.</p>}
+          {!agents && status === "ready" && !total && !title && <p>Try a wider budget, another locality or any BHK.</p>}
           {status === "error" && (
             <button className="pr-btn btn-ghost" onClick={() => setRetry((n) => n + 1)}>Try again</button>
           )}
@@ -64,8 +67,8 @@ export default function SearchResults({ query }: { query: Query }) {
             {items.map((p) => (
               <a className="post" key={p._id} href={`/properties/${p._id}`}>
                 <div className="pimg">
-                  <div style={{ backgroundImage: `url(${JSON.stringify(p.images?.[0] ?? fallback)})` }} />
-                  {!p.images?.[0] && <span className="tag">Photo coming soon</span>}
+                  <img src={photosOf(p)[0] ?? fallback} alt={photoAlt(p)} loading="lazy" />
+                  {!photosOf(p)[0] && <span className="tag">Photo coming soon</span>}
                 </div>
                 <div className="pm">
                   {typeLabel[p.listingType]} <span>{p.address?.city ?? p.city}</span>

@@ -4,13 +4,13 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import EnquiryForm from "./EnquiryForm";
-import { benefitLabel, formatArea, formatPrice, isSample, typeLabel, type Property } from "@/lib/properties";
+import { benefitLabel, formatArea, formatPrice, isSample, typeLabel, type Property, photosOf, photoAlt } from "@/lib/properties";
 
 export default function PropertyView({ property: p }: { property: Property }) {
   const [shot, setShot] = useState(0);
 
   const agent = typeof p.agentId === "object" ? p.agentId : undefined;
-  const images = p.images ?? [];
+  const images = photosOf(p);
   const facts: [string, string][] = [
     ["Size", p.configuration],
     ["Carpet area", formatArea(p)],
@@ -26,7 +26,7 @@ export default function PropertyView({ property: p }: { property: Property }) {
 
   return (
     <main className="wrap pb-24 pt-24">
-      <Link href="/#homes" className="text-sm font-medium underline underline-offset-4">All homes</Link>
+      <Link href="/properties" className="text-sm font-medium underline underline-offset-4">All properties</Link>
       {isSample(p._id) && <p className="mt-4 border-l-2 border-brass pl-3 text-sm">This is a sample home, not a real listing.</p>}
       <h1 className="mt-4 text-4xl sm:text-6xl">{p.name}</h1>
       <p className="mt-2 text-lg text-ink/70">
@@ -40,7 +40,7 @@ export default function PropertyView({ property: p }: { property: Property }) {
               <motion.img
                 key={images[shot]}
                 src={images[shot]}
-                alt={`${p.name}, photo ${shot + 1} of ${images.length}`}
+                alt={photoAlt(p, shot)}
                 initial={{ opacity: 0, scale: 1.05 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0 }}
@@ -54,7 +54,7 @@ export default function PropertyView({ property: p }: { property: Property }) {
               {images.map((src, i) => (
                 <button key={src} onClick={() => setShot(i)} aria-label={`Show photo ${i + 1}`} aria-pressed={i === shot}
                   className={`h-20 w-28 shrink-0 overflow-hidden border-2 ${i === shot ? "border-brass" : "border-transparent opacity-60"}`}>
-                  <img src={src} alt="" className="h-full w-full object-cover" />
+                  <img src={src} alt={photoAlt(p, i)} className="h-full w-full object-cover" />
                 </button>
               ))}
             </div>
@@ -79,7 +79,7 @@ export default function PropertyView({ property: p }: { property: Property }) {
           )}
         </div>
 
-        <aside>
+        <aside id="enquire" className="scroll-mt-24">
           <h2 className="text-3xl">Ask about this home</h2>
           {agent?.name && <p className="mt-2 text-ink/70">Listed by {agent.name}{agent.phone ? `, ${agent.phone}` : ""}</p>}
           <div className="mt-6">

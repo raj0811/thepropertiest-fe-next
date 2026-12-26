@@ -27,3 +27,16 @@ export const getProperty = cache(async (id: string): Promise<Property | null> =>
   if (!res.ok) throw new Error(`Listing service returned ${res.status}`);
   return (await res.json()).data;
 });
+
+/** One page of a search. null means the listing service could not be reached. */
+export const searchListings = cache(async (query: string) => {
+  try {
+    const res = await get(`/properties/all-properties?${query}`);
+    if (!res.ok) return null;
+    const json = await res.json();
+    const items = json.data as Property[];
+    return { items, total: Number(json.pagination?.totalProperties ?? items.length) };
+  } catch {
+    return null;
+  }
+});

@@ -2,13 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import AskResults from "./AskResults";
+import { searchHref } from "@/lib/search";
 import startEffects from "./effects";
 import { css, fonts, html } from "./markup";
-import { budgetOptions, type Query } from "./search";
+import { budgetOptions, resultsPage, type Query } from "./search";
 import SearchResults from "./SearchResults";
+import { themed, wireTheme } from "./theme";
 
 const markup = { __html: html };
+const everything: Query = { tab: "All", location: "", configuration: "", budget: "" };
 
 // Keeps the whole search box on the first screen of laptop-height windows.
 const fitHero = `
@@ -34,8 +36,10 @@ const askStyles = `
 .search.ai .pr-field:nth-child(2),.search.ai .pr-field:nth-child(3){display:none}
 @media (max-width:680px){.search.ai .fields{grid-template-columns:1fr}.tabs{flex-wrap:wrap}}`;
 
-/** Connects the hero's search box to the listing service. */
-function wireSearch(root: HTMLElement, onSearch: (q: Query) => void, onAsk: (text: string) => void) {
+const styles = { __html: themed(css + fitHero + askStyles + searchFirst) };
+
+/** Connects the hero's search box to the search page. */
+function wireSearch(root: HTMLElement, onAgents: (q: Query) => void) {
   const form = root.querySelector<HTMLFormElement>("form.search")!;
   const input = form.querySelector("input")!;
   const [configuration, budget] = form.querySelectorAll("select");
@@ -44,8 +48,6 @@ function wireSearch(root: HTMLElement, onSearch: (q: Query) => void, onAsk: (tex
   input.setAttribute("aria-label", "Location");
   configuration.setAttribute("aria-label", "Configuration");
   budget.setAttribute("aria-label", "Budget");
-  // The listing service only knows whole bedrooms.
-  [...configuration.options].find((o) => o.text === "1 RK")?.remove();
 
   const ask = document.createElement("button");
   ask.type = "button";
@@ -71,40 +73,52 @@ function wireSearch(root: HTMLElement, onSearch: (q: Query) => void, onAsk: (tex
     e.preventDefault();
     if (form.classList.contains("ai")) {
       if (input.value.trim().length < 3) input.focus();
-      else onAsk(input.value.trim());
+      else window.location.assign(searchHref({ q: input.value.trim() }));
       return;
     }
-    onSearch({
+    const query: Query = {
       tab: form.querySelector(".tab.on")?.textContent ?? "Buy",
       location: input.value.trim(),
       configuration: configuration.value,
       budget: budget.value,
-    });
+    };
+    // There is no agent search yet, so that tab answers here.
+    if (query.tab === "Find Agent") onAgents(query);
+    else window.location.assign(resultsPage(query));
   });
 }
 
 export default function Redesign() {
   const root = useRef<HTMLDivElement>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  const [search, setSearch] = useState<{ id: number; query?: Query; text?: string } | null>(null);
+  const [allSlot, setAllSlot] = useState<HTMLElement | null>(null);
+  const [search, setSearch] = useState<{ id: number; query: Query } | null>(null);
 
   useEffect(() => {
     const el = root.current;
     if (!el) return;
     const stop = startEffects();
+    const dropTheme = wireTheme(el);
     const signIn = el.querySelector<HTMLAnchorElement>(".nav-cta .btn-gold")!;
     signIn.href = "/agent/login";
     signIn.textContent = "Agent Login";
-    const show = (next: { query?: Query; text?: string }) => setSearch((old) => ({ id: (old?.id ?? 0) + 1, ...next }));
-    wireSearch(el, (query) => show({ query }), (text) => show({ text }));
+    wireSearch(el, (query) => setSearch((old) => ({ id: (old?.id ?? 0) + 1, query })));
     el.querySelector(".hero-content .pr-wrap")!.prepend(el.querySelector("form.search")!);
     // Results appear directly under the hero.
     const results = document.createElement("div");
     el.querySelector("#hero")!.after(results);
     setSlot(results);
+    // The full list sits just above "A smarter way to find home".
+    const all = document.createElement("div");
+    all.id = "all";
+    all.style.scrollMarginTop = "80px";
+    el.querySelector("#agents")!.before(all);
+    setAllSlot(all);
     return () => {
       stop();
+      dropTheme();
       setSlot(null);
+      setAllSlot(null);
       // Start again from clean markup if the effect runs twice.
       el.innerHTML = html;
     };
@@ -114,12 +128,13 @@ export default function Redesign() {
   return (
     <>
       <link rel="stylesheet" href={fonts} precedence="default" />
-      <style dangerouslySetInnerHTML={{ __html: css + fitHero + askStyles + searchFirst }} />
+      <style dangerouslySetInnerHTML={styles} />
       <div ref={root} dangerouslySetInnerHTML={markup} />
+      {allSlot && createPortal(<SearchResults query={everything} title="All properties" />, allSlot)}
       {slot &&
         search &&
         createPortal(
-          search.query ? <SearchResults key={search.id} query={search.query} /> : <AskResults key={search.id} text={search.text!} />,
+          <SearchResults key={search.id} query={search.query} />,
           slot,
         )}
     </>

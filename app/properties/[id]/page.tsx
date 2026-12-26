@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import JsonLd from "@/components/JsonLd";
 import PropertyView from "@/components/PropertyView";
-import { formatArea, formatPrice, isSample, samples, typeLabel } from "@/lib/properties";
+import { formatArea, formatPrice, isSample, samples, typeLabel, photosOf } from "@/lib/properties";
 import { getProperty } from "@/lib/server";
 import { openGraph, SITE_URL } from "@/lib/site";
 
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     alternates: { canonical: url },
     // Sample homes are placeholders and must not appear in search results.
     robots: isSample(p._id) ? { index: false, follow: true } : undefined,
-    openGraph: { ...openGraph, title, description, url, images: p.images?.length ? p.images.slice(0, 4) : openGraph.images },
+    openGraph: { ...openGraph, title, description, url, images: photosOf(p).length ? photosOf(p).slice(0, 4) : openGraph.images },
     twitter: { card: "summary_large_image", title, description },
   };
 }
@@ -49,7 +49,7 @@ export default async function Page({ params }: Props) {
                 name: p.name,
                 description: p.description,
                 url,
-                image: p.images,
+                image: photosOf(p),
                 offers: {
                   "@type": "Offer",
                   price: p.estimatedPrice,

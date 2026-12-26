@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { benefitLabel, statusLabel, typeLabel, type Property } from "@/lib/properties";
+import { benefitLabel, photosOf, statusLabel, typeLabel, type Property } from "@/lib/properties";
 
 const ageLabel = { NEW: "New", UNDER_CONSTRUCTION: "Under construction", EXISTING: "Existing" };
 const options = (labels: Record<string, string>) =>
@@ -28,13 +28,20 @@ async function send(url: string, method: string, body: unknown) {
 }
 
 export default function EditForm({ property: p }: { property: Property }) {
-  const [images, setImages] = useState(p.images ?? []);
+  const [main, setMain] = useState(photosOf(p)[0] ?? "");
+  const [images, setImages] = useState(photosOf(p).slice(1));
   const [age, setAge] = useState(p.propertyAgeType ?? "NEW");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
 
-  async function upload(e: React.ChangeEvent<HTMLInputElement>) {
+  async function uploadOne(file: File) {
+    if (file.size > 4 * 1024 * 1024) throw new Error(`${file.name} is larger than 4 MB.`);
+    const json = await send("/agent/images", "POST", { base64: await readFile(file) });
+    return json.data.url as string;
+  }
+
+  async function upload(e: React.ChangeEvent<HTMLInputElement>, isMain = false) {
     const input = e.target;
     const files = Array.from(input.files ?? []);
     setError("");
@@ -43,10 +50,13 @@ export default function EditForm({ property: p }: { property: Property }) {
     try {
       let count = images.length;
       for (const file of files) {
-        if (count >= 20) throw new Error("A listing can have at most 20 photos.");
-        if (file.size > 4 * 1024 * 1024) throw new Error(`${file.name} is larger than 4 MB.`);
-        const json = await send("/agent/images", "POST", { base64: await readFile(file) });
-        setImages((list) => [...list, json.data.url]);
+        if (isMain) {
+          setMain(await uploadOne(file));
+          break;
+        }
+        if (count >= 20) throw new Error("A listing can have at most 20 more photos.");
+        const url = await uploadOne(file);
+        setImages((list) => [...list, url]);
         count++;
       }
     } catch (err) {
@@ -65,6 +75,7 @@ export default function EditForm({ property: p }: { property: Property }) {
 
     setError("");
     setSaved(false);
+    if (!main) return setError("Upload a main photo before saving.");
     setBusy("Saving…");
     try {
       await send(`/agent/listings/${p._id}`, "PATCH", {
@@ -87,6 +98,7 @@ export default function EditForm({ property: p }: { property: Property }) {
               : undefined,
         benefits: form.getAll("benefits"),
         description: text("description"),
+        mainImage: main,
         images,
       });
       setSaved(true);
@@ -205,10 +217,32 @@ export default function EditForm({ property: p }: { property: Property }) {
         <textarea name="description" rows={6} defaultValue={p.description} required minLength={10} maxLength={3000} />
       </label>
       <fieldset>
-        <legend>Photos</legend>
+        <legend>Main photo</legend>
+        {main && (
+          <div className="photo">
+            <img src={main} alt="Main photo" />
+          </div>
+        )}
+        <input type="file" aria-label={main ? "Replace the main photo" : "Upload the main photo"}
+          accept="image/jpeg,image/png,image/webp" onChange={(e) => upload(e, true)} disabled={!!busy} />
+      </fieldset>
+      <fieldset>
+        <legend>More photos</legend>
         {images.map((url, i) => (
           <div className="photo" key={url}>
             <img src={url} alt={`Photo ${i + 1}`} />
+            <button
+              type="button"
+              className="plain"
+              onClick={() => {
+                // The old main photo takes this one's place.
+                setImages(images.flatMap((u) => (u !== url ? [u] : main ? [main] : [])));
+                setMain(url);
+                setSaved(false);
+              }}
+            >
+              Make main
+            </button>
             <button
               type="button"
               className="plain"
@@ -221,7 +255,8 @@ export default function EditForm({ property: p }: { property: Property }) {
             </button>
           </div>
         ))}
-        <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={upload} disabled={!!busy} />
+        <input type="file" aria-label="Add more photos" accept="image/jpeg,image/png,image/webp" multiple
+          onChange={(e) => upload(e)} disabled={!!busy} />
       </fieldset>
       {error && (
         <p className="error" role="alert">

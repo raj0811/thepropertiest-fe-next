@@ -15,6 +15,7 @@ export interface Property {
   benefits?: string[];
   nearestStation?: { name?: string; distanceInKm?: number };
   description: string;
+  mainImage?: string;
   images?: string[];
   estimatedPrice: number;
   negotiable?: boolean;
@@ -66,6 +67,10 @@ export function formatPrice(p: Pick<Property, "estimatedPrice" | "listingType">)
 export const formatArea = (p: Property) =>
   `${p.carpetArea.toLocaleString("en-IN")} ${p.carpetAreaUnit === "SQ_METER" ? "sq m" : "sq ft"}`;
 
+/** Every photo, main one first. Older listings have no main photo, so their first one leads. */
+export const photosOf = (p: Pick<Property, "mainImage" | "images">) =>
+  p.mainImage ? [p.mainImage, ...(p.images ?? []).filter((url) => url !== p.mainImage)] : (p.images ?? []);
+
 export const isSample = (id: string) => id.startsWith("sample-");
 
 const make = (
@@ -108,4 +113,11 @@ export async function fetchProperties(f: Filters, page: number, signal?: AbortSi
   if (!res.ok) throw new Error(`Listing service returned ${res.status}`);
   const json = await res.json();
   return { items: json.data as Property[], hasMore: Boolean(json.pagination?.hasNextPage), total: json.pagination?.totalProperties as number };
+}
+
+/** Alt text for a listing photo: what it is and where, as a person would search for it. */
+export function photoAlt(p: Property, n = 0) {
+  const what = p.listingType === "NOT_SURE" ? "property" : `property ${typeLabel[p.listingType].toLowerCase()}`;
+  const where = [p.address?.address, p.address?.city ?? p.city].filter(Boolean).join(", ");
+  return `${p.name}, ${p.configuration} ${what} in ${where}${n ? `, photo ${n + 1}` : ""}`;
 }

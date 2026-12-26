@@ -6,18 +6,18 @@ import { Card } from "@astryxdesign/core/Card";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import Link from "next/link";
-import { formatArea, formatPrice, typeLabel, type Property } from "@/lib/properties";
+import { formatArea, formatPrice, typeLabel, type Property, photosOf, photoAlt } from "@/lib/properties";
 
 export default function ListingCard({ property: p }: { property: Property }) {
   const city = p.address?.city ?? p.city;
-  const image = p.images?.[0];
+  const image = photosOf(p)[0];
 
   return (
     <Card padding={0}>
       <VStack>
         <AspectRatio ratio={4 / 3} fit="cover">
           {image ? (
-            <img src={image} alt={`${p.name}, ${p.configuration} in ${city}`} loading="lazy" />
+            <img src={image} alt={photoAlt(p)} loading="lazy" />
           ) : (
             <Text color="secondary">No photos yet</Text>
           )}

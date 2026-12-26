@@ -1,4 +1,5 @@
 import { API } from "@/lib/api";
+import { searchHref } from "@/lib/search";
 import type { Property } from "@/lib/properties";
 
 export type Query = { tab: string; location: string; configuration: string; budget: string };
@@ -24,9 +25,19 @@ export const budgetOptions = (rent: boolean) => [
   ...Object.keys(rent ? rentBudgets : saleBudgets),
 ];
 
+/** The search page address for what was picked in the home page's search box. */
+export function resultsPage(q: Query) {
+  const rent = q.tab === "Rent";
+  const [min, max] = (rent ? rentBudgets : saleBudgets)[q.budget] ?? [];
+  const size = q.configuration === "1 RK" ? "1RK" : parseInt(q.configuration, 10) || undefined;
+  return searchHref({ tab: rent ? "rent" : "buy", location: q.location, bhk: size, min, max });
+}
+
 export async function searchProperties(q: Query, page: number, signal: AbortSignal) {
   const rent = q.tab === "Rent";
-  const params = new URLSearchParams({ page: String(page), limit: "9", listingType: rent ? "RENT" : "SELL" });
+  const params = new URLSearchParams({ page: String(page), limit: "9" });
+  // The "All" view lists every type, so it sends none.
+  if (q.tab !== "All") params.set("listingType", rent ? "RENT" : "SELL");
   if (q.location) params.set("location", q.location);
   const bhk = parseInt(q.configuration, 10);
   if (bhk) params.set("bhk", String(bhk));

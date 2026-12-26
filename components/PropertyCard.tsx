@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { motion, useScroll, useTransform } from "motion/react";
 import { useRef } from "react";
-import { formatArea, formatPrice, typeLabel, type Property } from "@/lib/properties";
+import { formatArea, formatPrice, typeLabel, type Property, photosOf, photoAlt } from "@/lib/properties";
 
 export default function PropertyCard({ property: p, large }: { property: Property; large?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
   const y = useTransform(scrollYProgress, [0, 1], ["-7%", "7%"]);
-  const image = p.images?.[0];
+  const image = photosOf(p)[0];
 
   return (
     <motion.article
@@ -28,7 +28,7 @@ export default function PropertyCard({ property: p, large }: { property: Propert
             <motion.div style={{ y }} className="absolute -inset-y-[8%] inset-x-0">
               <img
                 src={image}
-                alt={`${p.name}, ${p.configuration} in ${p.address?.city ?? p.city}`}
+                alt={photoAlt(p)}
                 loading="lazy"
                 className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
               />
