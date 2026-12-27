@@ -37,6 +37,7 @@ export default function LoginForm() {
       {error && <p className="error" role="alert">{error}</p>}
       <button disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
       <a href="/agent/reset" className="muted">Reset password</a>
+      <a href="/agent/register" className="muted">New agent? Register here</a>
     </form>
   );
 }

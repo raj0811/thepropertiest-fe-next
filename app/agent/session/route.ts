@@ -1,6 +1,7 @@
 // Signs an agent in and out. The token stays in a cookie that page scripts cannot read.
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { signIn } from "@/lib/agent";
 import { BACKEND } from "@/lib/server";
 
 const COOKIE = "agent_token";
@@ -26,13 +27,7 @@ export async function POST(request: Request) {
     // One message for a wrong email or password, so accounts can't be guessed.
     return NextResponse.json({ error: "Wrong email or password." }, { status: 401 });
   }
-  (await cookies()).set(COOKIE, json.token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 7 * 24 * 60 * 60,
-  });
+  await signIn(json.token);
   return NextResponse.json({ ok: true });
 }
 

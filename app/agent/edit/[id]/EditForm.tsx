@@ -27,10 +27,11 @@ async function send(url: string, method: string, body: unknown) {
   return json;
 }
 
-export default function EditForm({ property: p }: { property: Property }) {
-  const [main, setMain] = useState(photosOf(p)[0] ?? "");
-  const [images, setImages] = useState(photosOf(p).slice(1));
-  const [age, setAge] = useState(p.propertyAgeType ?? "NEW");
+/** Edits a listing, or adds one when none is given. */
+export default function EditForm({ property: p }: { property?: Property }) {
+  const [main, setMain] = useState(p ? (photosOf(p)[0] ?? "") : "");
+  const [images, setImages] = useState(p ? photosOf(p).slice(1) : []);
+  const [age, setAge] = useState(p?.propertyAgeType ?? "NEW");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -78,9 +79,10 @@ export default function EditForm({ property: p }: { property: Property }) {
     if (!main) return setError("Upload a main photo before saving.");
     setBusy("Saving…");
     try {
-      await send(`/agent/listings/${p._id}`, "PATCH", {
+      await send(p ? `/agent/listings/${p._id}` : "/agent/listings", p ? "PATCH" : "POST", {
         name: text("name"),
-        status: text("status"),
+        // A new listing always starts as available.
+        status: p ? text("status") : undefined,
         listingType: text("listingType"),
         estimatedPrice: Number(text("estimatedPrice")),
         negotiable: form.has("negotiable"),
@@ -93,7 +95,7 @@ export default function EditForm({ property: p }: { property: Property }) {
         nearestStation:
           station || distance
             ? { name: station, distanceInKm: distance ? Number(distance) : undefined }
-            : p.nearestStation
+            : p?.nearestStation
               ? null
               : undefined,
         benefits: form.getAll("benefits"),
@@ -101,6 +103,8 @@ export default function EditForm({ property: p }: { property: Property }) {
         mainImage: main,
         images,
       });
+      // Back to the list, where the new listing appears and a second click can't add it twice.
+      if (!p) return window.location.assign("/agent");
       setSaved(true);
     } catch (err) {
       setError((err as Error).message);
@@ -112,18 +116,20 @@ export default function EditForm({ property: p }: { property: Property }) {
     <form className="wide" onSubmit={save} onChange={() => setSaved(false)}>
       <label>
         Name
-        <input name="name" defaultValue={p.name} required minLength={3} maxLength={150} />
+        <input name="name" defaultValue={p?.name} required minLength={3} maxLength={150} />
       </label>
       <div className="row">
-        <label>
-          Status
-          <select name="status" defaultValue={p.status ?? "AVAILABLE"}>
-            {options(statusLabel)}
-          </select>
-        </label>
+        {p && (
+          <label>
+            Status
+            <select name="status" defaultValue={p?.status ?? "AVAILABLE"}>
+              {options(statusLabel)}
+            </select>
+          </label>
+        )}
         <label>
           Listing type
-          <select name="listingType" defaultValue={p.listingType}>
+          <select name="listingType" defaultValue={p?.listingType ?? "SELL"}>
             {options(typeLabel)}
           </select>
         </label>
@@ -131,13 +137,13 @@ export default function EditForm({ property: p }: { property: Property }) {
       <div className="row">
         <label>
           Price (₹)
-          <input name="estimatedPrice" type="number" min={0} step="any" defaultValue={p.estimatedPrice} required />
+          <input name="estimatedPrice" type="number" min={0} step="any" defaultValue={p?.estimatedPrice} required />
         </label>
         <label>
           Configuration
           <input
             name="configuration"
-            defaultValue={p.configuration}
+            defaultValue={p?.configuration}
             required
             pattern="\s*(1[Rr][Kk]|[1-9][0-9]*[Bb][Hh][Kk]|[Dd][Uu][Pp][Ll][Ee][Xx])\s*"
             title="For example 1RK, 2BHK or DUPLEX"
@@ -145,17 +151,17 @@ export default function EditForm({ property: p }: { property: Property }) {
         </label>
       </div>
       <label className="check">
-        <input name="negotiable" type="checkbox" defaultChecked={p.negotiable} />
+        <input name="negotiable" type="checkbox" defaultChecked={p?.negotiable} />
         Price is negotiable
       </label>
       <div className="row">
         <label>
           Carpet area
-          <input name="carpetArea" type="number" min={1} step="any" defaultValue={p.carpetArea} required />
+          <input name="carpetArea" type="number" min={1} step="any" defaultValue={p?.carpetArea} required />
         </label>
         <label>
           Unit
-          <select name="carpetAreaUnit" defaultValue={p.carpetAreaUnit ?? "SQ_FT"}>
+          <select name="carpetAreaUnit" defaultValue={p?.carpetAreaUnit ?? "SQ_FT"}>
             <option value="SQ_FT">sq ft</option>
             <option value="SQ_METER">sq m</option>
           </select>
@@ -171,50 +177,50 @@ export default function EditForm({ property: p }: { property: Property }) {
         {age === "EXISTING" && (
           <label>
             Age in years
-            <input name="propertyAgeInYears" type="number" min={0} max={200} defaultValue={p.propertyAgeInYears} required />
+            <input name="propertyAgeInYears" type="number" min={0} max={200} defaultValue={p?.propertyAgeInYears} required />
           </label>
         )}
       </div>
       <label>
         Address
-        <input name="address" defaultValue={p.address.address} required maxLength={500} />
+        <input name="address" defaultValue={p?.address?.address} required maxLength={500} />
       </label>
       <div className="row">
         <label>
           City
-          <input name="city" defaultValue={p.address.city} required />
+          <input name="city" defaultValue={p?.address?.city} required />
         </label>
         <label>
           State
-          <input name="state" defaultValue={p.address.state} required />
+          <input name="state" defaultValue={p?.address?.state} required />
         </label>
         <label>
           Pincode
-          <input name="pincode" defaultValue={p.address.pincode} required pattern="[1-9][0-9]{5}" inputMode="numeric" />
+          <input name="pincode" defaultValue={p?.address?.pincode} required pattern="[1-9][0-9]{5}" inputMode="numeric" />
         </label>
       </div>
       <div className="row">
         <label>
           Nearest station
-          <input name="station" defaultValue={p.nearestStation?.name} />
+          <input name="station" defaultValue={p?.nearestStation?.name} />
         </label>
         <label>
           Distance (km)
-          <input name="distance" type="number" min={0} step="any" defaultValue={p.nearestStation?.distanceInKm} />
+          <input name="distance" type="number" min={0} step="any" defaultValue={p?.nearestStation?.distanceInKm} />
         </label>
       </div>
       <fieldset>
         <legend>Amenities</legend>
         {Object.entries(benefitLabel).map(([value, label]) => (
           <label className="check" key={value}>
-            <input name="benefits" type="checkbox" value={value} defaultChecked={p.benefits?.includes(value)} />
+            <input name="benefits" type="checkbox" value={value} defaultChecked={p?.benefits?.includes(value)} />
             {label}
           </label>
         ))}
       </fieldset>
       <label>
         Description
-        <textarea name="description" rows={6} defaultValue={p.description} required minLength={10} maxLength={3000} />
+        <textarea name="description" rows={6} defaultValue={p?.description} required minLength={10} maxLength={3000} />
       </label>
       <fieldset>
         <legend>Main photo</legend>
@@ -264,7 +270,7 @@ export default function EditForm({ property: p }: { property: Property }) {
         </p>
       )}
       {saved && <p role="status">Changes saved.</p>}
-      <button disabled={!!busy}>{busy || "Save changes"}</button>
+      <button disabled={!!busy}>{busy || (p ? "Save changes" : "Add property")}</button>
     </form>
   );
 }

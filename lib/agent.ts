@@ -27,3 +27,14 @@ export async function forward(request: Request, method: string, path: string) {
     return NextResponse.json({ error: "The service can’t be reached. Try again shortly." }, { status: 502 });
   }
 }
+
+/** Keeps the agent signed in. Page scripts cannot read this cookie. */
+export async function signIn(token: string) {
+  (await cookies()).set("agent_token", token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 7 * 24 * 60 * 60,
+  });
+}

@@ -32,6 +32,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
       <p className="muted">
         {total} {total === 1 ? "listing" : "listings"}
       </p>
+      <div className="actions">
+        <a className="button" href="/agent/new">
+          + Add property
+        </a>
+      </div>
       <ul>
         {data.map((p) => (
           <li key={p._id}>
